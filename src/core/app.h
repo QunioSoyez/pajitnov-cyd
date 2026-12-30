@@ -5,7 +5,7 @@
 #include "game.h"
 #include "input.h"
 
-enum class Screen : uint8_t { Connect, Title, Playing, Paused, GameOver };
+enum class Screen : uint8_t { Connect, Title, Playing, Paused, ConfirmRestart, GameOver };
 
 // Which screen is showing, and what each button does there.
 class App {
@@ -26,6 +26,7 @@ class App {
   void show(Screen s);
   void startGame(uint32_t seed);
   void play(const Actions& a, uint32_t dtMs);
+  void recordScore();  // keeps the score if it is a new best
 
   Game game_;
   Input input_;

@@ -125,8 +125,9 @@ static void loseGame(App& app) {
   for (int i = 0; i < 200 && app.screen() == Screen::Playing; i++) press(app, "b");
 }
 
-// Plays with a simple search until at least one row is cleared, then loses.
+// Both play with a simple search until a row is cleared. The first then loses.
 static uint32_t scoreThenLose(App& app);
+static void scoreARow(App& app);
 
 static bool samePiece(const Active& a, const Active& b) {
   return a.piece == b.piece && a.rot == b.rot && a.x == b.x && a.y == b.y;
@@ -215,7 +216,7 @@ static void menuPausesAndResumes() {
   const Game before = app.game();
   press(app, "m");
   CHECK(app.screen() == Screen::Paused);
-  app.update(pad("lab"), 60000, 1);
+  app.update(pad("lad"), 60000, 1);
   app.update(pad(), 60000, 1);
   CHECK(app.screen() == Screen::Paused && sameGame(app.game(), before));
   press(app, "m");
@@ -344,9 +345,90 @@ static void aOnGameOverStartsAFreshGame() {
   CHECK(!app.game().over() && app.takeEvents() == 0);
 }
 
+static void restartAsksFirst() {
+  App app = playing();
+  press(app, "b");
+  const Game before = app.game();
+  press(app, "m");
+  press(app, "b");
+  CHECK(app.screen() == Screen::ConfirmRestart);
+  // Nothing happens until an answer is given, however long that takes.
+  app.update(pad("lrd"), 60000, 9);
+  app.update(pad(), 60000, 9);
+  CHECK(app.screen() == Screen::ConfirmRestart && sameGame(app.game(), before));
+  // B says no and goes back to the pause screen. So does Menu.
+  press(app, "b", 9);
+  CHECK(app.screen() == Screen::Paused && sameGame(app.game(), before));
+  press(app, "b", 9);
+  press(app, "m", 9);
+  CHECK(app.screen() == Screen::Paused && sameGame(app.game(), before));
+  press(app, "m", 9);
+  CHECK(app.screen() == Screen::Playing && sameGame(app.game(), before));
+}
+
+static void restartStartsAFreshGame() {
+  App app = playing();
+  press(app, "b");
+  press(app, "m");
+  press(app, "b");
+  app.update(pad(), 5, 9);
+  app.update(pad("a"), 5, 9);
+  Game g;
+  g.start(9);
+  CHECK(app.screen() == Screen::Playing && sameGame(app.game(), g));
+  // The A that said yes must not rotate the first piece.
+  for (int i = 0; i < 20; i++) app.update(pad("a"), 5, 9);
+  CHECK(app.game().active().rot == 0);
+}
+
+static void holdingBNeverConfirmsOrCancels() {
+  App app = playing();
+  press(app, "m");
+  for (int i = 0; i < 100; i++) app.update(pad("b"), 5, 1);
+  CHECK(app.screen() == Screen::ConfirmRestart);
+}
+
+static void aOnThePauseScreenDoesNothing() {
+  App app = playing();
+  press(app, "m");
+  press(app, "a");
+  CHECK(app.screen() == Screen::Paused);
+}
+
+static void disconnectWhileConfirmingGoesBackToPaused() {
+  App app = playing();
+  const Game before = app.game();
+  press(app, "m");
+  press(app, "b");
+  app.update(kOff, 5, 9);
+  CHECK(app.screen() == Screen::Paused);
+  app.update(pad(), 5, 9);
+  CHECK(app.screen() == Screen::Paused && sameGame(app.game(), before));
+}
+
+static void restartKeepsABestScore() {
+  App app = playing(50);
+  scoreARow(app);
+  const uint32_t score = app.game().score();
+  CHECK(score > 50 && app.best() == 50);
+  press(app, "m");
+  press(app, "b");
+  CHECK(!app.takeBestChanged());
+  press(app, "a", 9);
+  CHECK(app.best() == score && app.takeBestChanged() && !app.takeBestChanged());
+  CHECK(app.game().score() == 0 && !app.newBest());
+
+  App lower = playing(1000000);
+  scoreARow(lower);
+  press(lower, "m");
+  press(lower, "b");
+  press(lower, "a", 9);
+  CHECK(lower.best() == 1000000 && !lower.takeBestChanged());
+}
+
 // Tries every turn and column on a copy of the game, and plays the one that
 // leaves the fewest holes and the lowest stack.
-static uint32_t scoreThenLose(App& app) {
+static void scoreARow(App& app) {
   for (int pieces = 0; pieces < 100 && app.game().score() == 0; pieces++) {
     int bestTurns = 0, bestDx = 0, bestCost = 1 << 30;
     for (int turns = 0; turns < 4; turns++) {
@@ -375,6 +457,10 @@ static uint32_t scoreThenLose(App& app) {
     press(app, "b");
   }
   app.update(pad(), 200, 1);  // let the rows flash
+}
+
+static uint32_t scoreThenLose(App& app) {
+  scoreARow(app);
   loseGame(app);
   return app.game().score();
 }
@@ -404,6 +490,12 @@ int main() {
   higherScoreIsSavedOnce();
   equalOrLowerScoreIsNotABest();
   aOnGameOverStartsAFreshGame();
+  restartAsksFirst();
+  restartStartsAFreshGame();
+  holdingBNeverConfirmsOrCancels();
+  aOnThePauseScreenDoesNothing();
+  disconnectWhileConfirmingGoesBackToPaused();
+  restartKeepsABestScore();
 
   printf(failed ? "%d FAILED\n" : "app: all passed\n", failed);
   return failed != 0;

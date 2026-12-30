@@ -5,7 +5,7 @@ App::App(uint32_t best) : best_(best) {}
 void App::update(const PadState& p, uint32_t dtMs, uint32_t seed) {
   if (!p.connected) {
     input_.reset();
-    if (screen_ == Screen::Playing) {
+    if (screen_ == Screen::Playing || screen_ == Screen::ConfirmRestart) {
       show(Screen::Paused);
     } else if (screen_ == Screen::Title || screen_ == Screen::GameOver) {
       afterConnect_ = screen_;
@@ -31,7 +31,20 @@ void App::update(const PadState& p, uint32_t dtMs, uint32_t seed) {
       }
       break;
     case Screen::Paused:
-      if (a.menu) show(Screen::Playing);
+      if (a.menu) {
+        show(Screen::Playing);
+      } else if (a.drop) {
+        show(Screen::ConfirmRestart);
+      }
+      break;
+    case Screen::ConfirmRestart:
+      // Yes is A, not the B that asked, so a double press cannot lose a game.
+      if (a.confirm) {
+        recordScore();
+        startGame(seed);
+      } else if (a.drop || a.menu) {
+        show(Screen::Paused);
+      }
       break;
   }
 }
@@ -63,10 +76,13 @@ void App::play(const Actions& a, uint32_t dtMs) {
   game_.tick(dtMs);
 
   if (!game_.over()) return;
-  if (game_.score() > best_) {
-    best_ = game_.score();
-    newBest_ = true;
-    bestChanged_ = true;
-  }
+  recordScore();
   show(Screen::GameOver);
+}
+
+void App::recordScore() {
+  if (game_.score() <= best_) return;
+  best_ = game_.score();
+  newBest_ = true;
+  bestChanged_ = true;
 }

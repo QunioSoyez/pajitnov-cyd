@@ -159,7 +159,14 @@ static void drawScreen(const App& app) {
       break;
     case Screen::Paused:
       centered("PAUSED", 190, kBig, kWhite);
-      centered("MENU TO RESUME", 250, kSmall, kLabel);
+      centered("MENU:  RESUME", 250, kSmall, kLabel);
+      centered("B:  RESTART", 280, kSmall, kLabel);
+      break;
+    case Screen::ConfirmRestart:
+      centered("RESTART?", 180, kBig, kWhite);
+      centered("This game will be lost", 225, kSmall, kWhite);
+      centered("A:  YES", 280, kSmall, kLabel);
+      centered("B:  NO", 310, kSmall, kLabel);
       break;
     case Screen::GameOver:
       centered("GAME OVER", 140, kBig, kWhite);
