@@ -63,6 +63,3 @@ void padForget() {
   if (player != nullptr) player->disconnect();
   BP32.forgetBluetoothKeys();
 }
-
-uint16_t padRawButtons() { return player ? player->buttons() : 0; }
-uint16_t padRawMisc() { return player ? player->miscButtons() : 0; }
