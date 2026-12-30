@@ -48,7 +48,15 @@ static void drawTile(int x, int y, int size, uint8_t kind) {
   tft.fillRect(x + (size - dot) / 2, y + (size - dot) / 2, dot, dot, t.dot);
 }
 
-// What is on the screen now, so only differences are drawn.
+static void drawPiece(Piece p, uint8_t rot, int x, int y, int size) {
+  for (int cy = 0; cy < 4; cy++) {
+    for (int cx = 0; cx < 4; cx++) {
+      if (pieceCell(p, rot, cx, cy)) drawTile(x + cx * size, y + cy * size, size, (uint8_t)p);
+    }
+  }
+}
+
+// What is on the game screen now, so only differences are drawn.
 static struct {
   uint8_t cells[Game::H][Game::W];
   Piece next;
@@ -83,13 +91,9 @@ static void drawNext(Piece next) {
   tft.fillRect(kPanelX, kNextY, kPanelW, kNextCell * 2, kBackground);
   // The line and the square fill the 4-cell box evenly. The rest are 3 wide.
   const int left = kPanelX + (next == Piece::I || next == Piece::O ? 6 : 14);
-  for (int y = 0; y < 2; y++) {
-    for (int x = 0; x < 4; x++) {
-      // The line sits in the second row; drawn half a cell up to center it.
-      const int top = kNextY + y * kNextCell - (next == Piece::I ? kNextCell / 2 : 0);
-      if (pieceCell(next, 0, x, y)) drawTile(left + x * kNextCell, top, kNextCell, (uint8_t)next);
-    }
-  }
+  // The line sits in the second row, so half a cell up centers it.
+  const int top = kNextY - (next == Piece::I ? kNextCell / 2 : 0);
+  drawPiece(next, 0, left, top, kNextCell);
 }
 
 static const int kNumberY[] = {118, 190, 262, 334};
@@ -142,22 +146,77 @@ static void line(const char* name, uint32_t value, int y) {
 static const lgfx::IFont* const kBig = &fonts::FreeSansBold18pt7b;
 static const lgfx::IFont* const kSmall = &fonts::FreeSansBold9pt7b;
 
+// The name in game tiles, one piece color per letter.
+static void drawLogo(int y) {
+  static const int kSize = 10, kLetters = 8;
+  // Five rows per letter, top first. Each row is 4 cells, left cell first.
+  static const struct {
+    uint8_t width, rows[5];
+    Piece color;
+  } kName[kLetters] = {
+      {3, {0xE, 0xA, 0xE, 0x8, 0x8}, Piece::T},  // P
+      {3, {0xE, 0xA, 0xE, 0xA, 0xA}, Piece::I},  // A
+      {3, {0x2, 0x2, 0x2, 0xA, 0xE}, Piece::L},  // J
+      {1, {0x8, 0x8, 0x8, 0x8, 0x8}, Piece::O},  // I
+      {3, {0xE, 0x4, 0x4, 0x4, 0x4}, Piece::Z},  // T
+      {4, {0x9, 0xD, 0xB, 0x9, 0x9}, Piece::J},  // N
+      {3, {0xE, 0xA, 0xA, 0xA, 0xE}, Piece::S},  // O
+      {3, {0xA, 0xA, 0xA, 0xA, 0x4}, Piece::T},  // V
+  };
+  int cells = kLetters - 1;  // one empty column between letters
+  for (const auto& letter : kName) cells += letter.width;
+  int x = (320 - cells * kSize) / 2;
+  for (const auto& letter : kName) {
+    for (int row = 0; row < 5; row++) {
+      for (int col = 0; col < letter.width; col++) {
+        if (letter.rows[row] & (8 >> col)) {
+          drawTile(x + col * kSize, y + row * kSize, kSize, (uint8_t)letter.color);
+        }
+      }
+    }
+    x += (letter.width + 1) * kSize;
+  }
+}
+
+// A stack along the bottom of the title screen, and a square about to fit it.
+static void drawTitleStack() {
+  static const int kSize = 20;
+  static const Active kStack[] = {
+      {Piece::L, 0, 0, 22}, {Piece::O, 0, 2, 22},  {Piece::J, 0, 5, 22}, {Piece::S, 0, 8, 22},
+      {Piece::T, 0, 6, 21}, {Piece::I, 0, 10, 22}, {Piece::L, 0, 11, 21}, {Piece::O, 0, 13, 17},
+  };
+  for (const Active& a : kStack) drawPiece(a.piece, a.rot, a.x * kSize, a.y * kSize, kSize);
+}
+
 static void drawScreen(const App& app) {
   tft.fillScreen(kBackground);
   switch (app.screen()) {
     case Screen::Connect:
-      centered("CONNECT", 180, kBig, kWhite);
-      centered("CONTROLLER", 220, kBig, kWhite);
+      centered("CONNECT", 130, kBig, kWhite);
+      centered("CONTROLLER", 170, kBig, kWhite);
+      centered("Used it here before?", 240, kSmall, kLabel);
+      centered("Press the Xbox button.", 264, kSmall, kWhite);
+      centered("New controller?", 312, kSmall, kLabel);
+      centered("Turn it on, then hold its pair", 336, kSmall, kWhite);
+      centered("button until the light blinks fast.", 360, kSmall, kWhite);
       break;
     case Screen::Title:
-      centered("PAJITNOV", 170, kBig, kWhite);
-      line("BEST", app.best(), 230);
-      centered("PRESS A", 290, kSmall, kLabel);
+      drawLogo(100);
+      line("BEST", app.best(), 190);
+      centered("PRESS A", 240, kSmall, kLabel);
+      drawTitleStack();
       break;
     case Screen::Playing:
       drawGameFrame();
       break;
     case Screen::Paused:
+      if (!app.connected()) {
+        centered("CONTROLLER", 160, kBig, kWhite);
+        centered("LOST", 200, kBig, kWhite);
+        centered("Your game is paused.", 262, kSmall, kLabel);
+        centered("Press the Xbox button.", 286, kSmall, kWhite);
+        break;
+      }
       centered("PAUSED", 190, kBig, kWhite);
       centered("MENU:  RESUME", 250, kSmall, kLabel);
       centered("B:  RESTART", 280, kSmall, kLabel);
@@ -182,10 +241,12 @@ static void drawScreen(const App& app) {
 void displayDraw(const App& app) {
   static bool first = true;
   static Screen last;
+  static bool lastConnected;
   tft.startWrite();
-  if (first || app.screen() != last) {
+  if (first || app.screen() != last || app.connected() != lastConnected) {
     first = false;
     last = app.screen();
+    lastConnected = app.connected();
     drawScreen(app);
   }
   if (app.screen() == Screen::Playing) {

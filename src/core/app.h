@@ -16,6 +16,7 @@ class App {
   void update(const PadState& p, uint32_t dtMs, uint32_t seed);
 
   Screen screen() const { return screen_; }
+  bool connected() const { return connected_; }  // as of the last update
   const Game& game() const { return game_; }
   uint32_t best() const { return best_; }
   bool newBest() const { return newBest_; }  // the last game set the best score
@@ -32,6 +33,7 @@ class App {
   Input input_;
   Screen screen_ = Screen::Connect;
   Screen afterConnect_ = Screen::Title;
+  bool connected_ = false;
   uint32_t best_;
   bool newBest_ = false;
   bool bestChanged_ = false;

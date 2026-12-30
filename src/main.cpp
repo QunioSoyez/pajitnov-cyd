@@ -4,6 +4,7 @@
 #include "core/app.h"
 #include "hw/display.h"
 #include "hw/pad.h"
+#include "hw/store.h"
 
 static const int kBootPin = 0;
 static const uint32_t kForgetHoldMs = 3000;
@@ -32,6 +33,7 @@ static void checkBootButton(uint32_t now) {
 void setup() {
   Serial.begin(115200);
   pinMode(kBootPin, INPUT_PULLUP);
+  app = App(storeLoadBest());
   displayBegin();
   padBegin();
 }
@@ -44,6 +46,7 @@ void loop() {
 
   checkBootButton(now);
   app.update(padRead(), min(elapsed, kMaxStepMs), esp_random());
+  if (app.takeBestChanged()) storeSaveBest(app.best());
   displayDraw(app);
   delay(5);  // lets the Bluetooth task run
 }

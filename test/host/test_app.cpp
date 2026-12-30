@@ -150,6 +150,22 @@ static void connectThenTitle() {
   CHECK(app.best() == 1234 && !app.newBest());
 }
 
+static void knowsIfTheControllerIsConnected() {
+  App app(0);
+  CHECK(!app.connected());
+  app.update(kOff, 5, 1);
+  CHECK(!app.connected());
+  app.update(pad(), 5, 1);
+  CHECK(app.connected());
+  press(app, "a");
+  press(app, "m");
+  CHECK(app.screen() == Screen::Paused && app.connected());
+  app.update(kOff, 5, 1);
+  CHECK(app.screen() == Screen::Paused && !app.connected());
+  app.update(pad(), 5, 1);
+  CHECK(app.screen() == Screen::Paused && app.connected());
+}
+
 static void aHeldWhileConnectingDoesNothing() {
   App app(0);
   for (int i = 0; i < 10; i++) app.update(pad("a"), 5, 1);
@@ -474,6 +490,7 @@ int main() {
   softDropWhileHeld();
   resetIgnoresHeldButtons();
   connectThenTitle();
+  knowsIfTheControllerIsConnected();
   aHeldWhileConnectingDoesNothing();
   startPressDoesNotRotate();
   seedPicksTheGame();

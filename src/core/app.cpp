@@ -3,6 +3,7 @@
 App::App(uint32_t best) : best_(best) {}
 
 void App::update(const PadState& p, uint32_t dtMs, uint32_t seed) {
+  connected_ = p.connected;
   if (!p.connected) {
     input_.reset();
     if (screen_ == Screen::Playing || screen_ == Screen::ConfirmRestart) {
